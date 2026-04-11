@@ -2,55 +2,47 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Confetti from "react-dom-confetti";
-import { Settings } from "lucide-react";
 import Image from "next/image";
 
 type Figure = {
   image: string;
   top: number;
   left: number;
-  rotation: number;
   size: number;
   animationDuration: string;
   flipped?: boolean;
 };
 
-type TequilaTimerProps = {
-  audioContext: AudioContext | null;
-};
+type TequilaTimerProps = { audioContext: AudioContext | null };
+
+// ── Timer ─────────────────────────────────────────────────────────────────────
 
 const TequilaTimer = ({ audioContext }: TequilaTimerProps) => {
-  const [timeLeft, setTimeLeft] = useState(0);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [timeLeft, setTimeLeft]           = useState(0);
+  const [settingsOpen, setSettingsOpen]   = useState(false);
   const [intervalsPerHour, setIntervalsPerHour] = useState(6);
-  const [nextTarget, setNextTarget] = useState(0);
-  const [showZero, setShowZero] = useState(false);
+  const [nextTarget, setNextTarget]       = useState(0);
+  const [showZero, setShowZero]           = useState(false);
   const [audioTriggered, setAudioTriggered] = useState(false);
-  const [figures, setFigures] = useState<Figure[]>([]);
-  const [audioBuffer, setAudioBuffer] = useState<AudioBuffer | null>(null);
+  const [figures, setFigures]             = useState<Figure[]>([]);
+  const [audioBuffer, setAudioBuffer]     = useState<AudioBuffer | null>(null);
 
   const confettiConfig = {
-    spread: 360,
-    startVelocity: 30,
-    elementCount: 150,
-    dragFriction: 0.12,
-    duration: 10000,
-    colors: ["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#ff00ff"],
+    spread: 360, startVelocity: 30, elementCount: 150,
+    dragFriction: 0.12, duration: 10000,
+    colors: ["#c9a84c", "#e8d48b", "#fff7d6", "#8b6914", "#fffbea"],
   };
 
   useEffect(() => {
     if (showZero) {
-      const figureCount = Math.floor(Math.random() * 10) + 20;
-      const newFigures = Array.from({ length: figureCount }, () => ({
-        image: `/figures/figure${1}.png`,
+      setFigures(Array.from({ length: Math.floor(Math.random() * 10) + 20 }, () => ({
+        image: "/figures/figure1.png",
         top: Math.random() * 20 + 70,
         left: Math.random() * 100,
-        rotation: Math.random() * 20 - 10,
         size: 8 + Math.random() * 8,
         animationDuration: `${0.3 + Math.random() * 0.3}s`,
         flipped: Math.random() < 0.5,
-      }));
-      setFigures(newFigures);
+      })));
     } else {
       setFigures([]);
     }
@@ -58,184 +50,100 @@ const TequilaTimer = ({ audioContext }: TequilaTimerProps) => {
 
   useEffect(() => {
     if (!audioContext) return;
-
-    const loadAudio = async () => {
-      try {
-        const response = await fetch("/tequila.mp3");
-        const arrayBuffer = await response.arrayBuffer();
-        const decodedBuffer = await audioContext.decodeAudioData(arrayBuffer);
-        setAudioBuffer(decodedBuffer);
-      } catch (error) {
-        console.error("Error loading audio:", error);
-      }
-    };
-
-    loadAudio();
+    fetch("/tequila.mp3")
+      .then(r => r.arrayBuffer())
+      .then(buf => audioContext.decodeAudioData(buf))
+      .then(setAudioBuffer)
+      .catch(console.error);
   }, [audioContext]);
 
   const playAlert = useCallback(() => {
     if (!audioContext || !audioBuffer) return;
-
-    const source = audioContext.createBufferSource();
-    source.buffer = audioBuffer;
-    const gainNode = audioContext.createGain();
-
-    source.connect(gainNode);
-    gainNode.connect(audioContext.destination);
-
-    const startTime = audioContext.currentTime;
-    source.start(0);
-
-    gainNode.gain.setValueAtTime(1, startTime);
-    gainNode.gain.setValueAtTime(1, startTime + 55);
-    gainNode.gain.exponentialRampToValueAtTime(0.001, startTime + 60);
-
-    source.stop(startTime + 60);
+    const src  = audioContext.createBufferSource();
+    const gain = audioContext.createGain();
+    src.buffer = audioBuffer;
+    src.connect(gain);
+    gain.connect(audioContext.destination);
+    const t = audioContext.currentTime;
+    src.start(0);
+    gain.gain.setValueAtTime(1, t);
+    gain.gain.setValueAtTime(1, t + 55);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 60);
+    src.stop(t + 60);
     setAudioTriggered(true);
   }, [audioContext, audioBuffer]);
 
-  const calculateNextTarget = useCallback(() => {
+  const calcNext = useCallback(() => {
     const now = Date.now();
-    const msPerInterval = (60 * 60 * 1000) / intervalsPerHour;
-    return Math.ceil(now / msPerInterval) * msPerInterval;
+    const ms  = (60 * 60 * 1000) / intervalsPerHour;
+    return Math.ceil(now / ms) * ms;
   }, [intervalsPerHour]);
 
   useEffect(() => {
     if (!audioBuffer) return;
-
-    const target = calculateNextTarget();
+    const target = calcNext();
     setNextTarget(target);
-
-    const updateTimer = () => {
-      const now = Date.now();
-      const remaining = Math.floor((target - now) / 1000);
-
-      if (remaining == 52 && !audioTriggered) {
-        playAlert();
-      }
-
-      if (remaining < 52) {
-        setAudioTriggered(false);
-      }
-
-      if (remaining <= 0) {
+    const tick = () => {
+      const rem = Math.floor((target - Date.now()) / 1000);
+      if (rem === 52 && !audioTriggered) playAlert();
+      if (rem < 52) setAudioTriggered(false);
+      if (rem <= 0) {
         setShowZero(true);
-        setTimeout(() => {
-          setNextTarget(calculateNextTarget());
-          setShowZero(false);
-          setAudioTriggered(false);
-        }, 10000);
+        setTimeout(() => { setNextTarget(calcNext()); setShowZero(false); setAudioTriggered(false); }, 10000);
       } else {
-        setTimeLeft(remaining);
+        setTimeLeft(rem);
       }
     };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [nextTarget, calcNext, playAlert, audioTriggered, audioBuffer]);
 
-    updateTimer();
-    const interval = setInterval(updateTimer, 1000);
-    return () => clearInterval(interval);
-  }, [nextTarget, calculateNextTarget, playAlert, audioTriggered, audioBuffer]);
-
-  const formatTime = (seconds: number) => {
+  const fmt = (s: number) => {
     if (showZero) return "00:00";
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, "0")}:${secs
-      .toString()
-      .padStart(2, "0")}`;
+    return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   };
 
   const isCritical = timeLeft <= 60;
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-pink-200 via-orange-100 to-yellow-100 flex flex-col items-center justify-center p-4 relative">
-      <button
-        onClick={() => setSettingsOpen(!settingsOpen)}
-        className="absolute top-4 right-4 p-2 hover:bg-yellow-200 rounded-full transition-colors"
-      >
-        <Settings className="w-6 h-6 text-black" />
-      </button>
+    <div className="page-timer">
+      <button className="settings-btn" onClick={() => setSettingsOpen(o => !o)} title="Innstillinger">⚙</button>
+
       {settingsOpen && (
-        <div className="absolute top-16 right-4 bg-white p-4 rounded-lg shadow-lg text-black">
-          <div className="mb-4">
-            <label className="flex items-center gap-2">
-              Shots/time:
-              <div className="flex items-center">
-                <button
-                  onClick={() =>
-                    setIntervalsPerHour(Math.max(1, intervalsPerHour - 1))
-                  }
-                  className="w-8 h-8 flex items-center justify-center bg-orange-100 hover:bg-orange-200 rounded-l-md"
-                >
-                  -
-                </button>
-                <div className="w-12 py-1 text-center font-bold bg-orange-50">
-                  {intervalsPerHour}
-                </div>
-                <button
-                  onClick={() =>
-                    setIntervalsPerHour(Math.min(60, intervalsPerHour + 1))
-                  }
-                  className="w-8 h-8 flex items-center justify-center bg-orange-100 hover:bg-orange-200 rounded-r-md"
-                >
-                  +
-                </button>
-              </div>
-            </label>
-          </div>
+        <div className="settings-panel">
+          <label>
+            <span style={{ color: "rgba(201,168,76,0.5)" }}>Shots / time</span>
+            <div className="counter-group">
+              <button className="counter-btn" onClick={() => setIntervalsPerHour(n => Math.max(1, n - 1))}>−</button>
+              <div className="counter-val">{intervalsPerHour}</div>
+              <button className="counter-btn" onClick={() => setIntervalsPerHour(n => Math.min(60, n + 1))}>+</button>
+            </div>
+          </label>
         </div>
       )}
-      {audioBuffer && (
+
+      {!audioBuffer ? (
+        <p className="timer-loading">Calibrating…</p>
+      ) : (
         <>
-          <div
-            className={`text-center transition-all duration-300 ${
-              showZero ? "scale-150" : "scale-100"
-            }`}
-          >
-            <div
-              className={`text-9xl font-bold mb-8 
-          ${
-            isCritical
-              ? "animate-pulse bg-gradient-to-r from-red-500 to-yellow-500"
-              : "bg-gradient-to-r from-blue-500 to-green-500"
-          }
-          text-transparent bg-clip-text`}
-            >
-              {formatTime(showZero ? 0 : timeLeft)}
-            </div>
-
-            <Confetti active={showZero} config={confettiConfig} />
-
-            {showZero && (
-              <div className="animate-bounce text-4xl font-bold text-red-600">
-                🥳 ¡TEQUILA! 🥳
-              </div>
-            )}
+          <div className="timer-divider" />
+          <div className={`timer-face${isCritical ? " critical" : ""}${showZero ? " zero" : ""}`}>
+            {fmt(showZero ? 0 : timeLeft)}
           </div>
-          {isCritical && !showZero && (
-            <div className="mt-8 text-2xl text-red-600 animate-pulse">
-              🚨 ¡Gjør klar shots! 🚨
-            </div>
-          )}
+          <div className="timer-divider" />
+
+          <Confetti active={showZero} config={confettiConfig} />
+
+          {showZero  && <p className="timer-tequila">¡ Tequila !</p>}
+          {isCritical && !showZero && <p className="timer-critical-label">Gjør klar shots</p>}
+
           {showZero && (
-            <div className="fixed inset-0 pointer-events-none z-50 w-full h-full">
-              {figures.map((figure, index) => (
-                <Image
-                  width={figure.size * 100}
-                  height={figure.size * 100}
-                  key={index}
-                  src={figure.image}
-                  alt="Celebration figure"
-                  className="absolute"
-                  style={{
-                    top: `${figure.top}%`,
-                    left: `${figure.left}%`,
-                    transform: `rotate(${figure.rotation}deg)`,
-                    width: `${figure.size}rem`,
-                    height: `${figure.size}rem`,
-                    animation: `${
-                      figure.flipped ? "shakeFlipped" : "shakeNormal"
-                    }
-                 ${figure.animationDuration} infinite alternate`,
-                  }}
+            <div style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 50 }}>
+              {figures.map((f, i) => (
+                <Image key={i} src={f.image} alt="" width={f.size * 100} height={f.size * 100}
+                  className={f.flipped ? "fig-flipped" : "fig-normal"}
+                  style={{ position: "absolute", top: `${f.top}%`, left: `${f.left}%`, width: `${f.size}rem`, height: `${f.size}rem`, animationDuration: f.animationDuration }}
                 />
               ))}
             </div>
@@ -246,109 +154,98 @@ const TequilaTimer = ({ audioContext }: TequilaTimerProps) => {
   );
 };
 
-const TimelineEvent = ({
-  date,
-  title,
-  description,
-}: {
-  date: string;
-  title: string;
-  description: string;
-}) => (
-  <div className="relative group flex flex-col items-center p-6 bg-orange-50/50 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 border-4 border-dashed border-yellow-300">
-    <div className="absolute -top-8 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-      <span className="text-4xl">🌵</span>
-    </div>
-    <div className="w-6 h-6 bg-gradient-to-r from-pink-500 to-orange-500 rounded-full mb-4 animate-pulse" />
-    <h3 className="text-3xl font-comic mb-2 bg-clip-text text-transparent bg-gradient-to-r from-purple-600 to-pink-600">
-      {date}
-    </h3>
-    <h4 className="font-bold text-xl mb-3 text-pink-700 text-center">
-      {title}
-    </h4>
-    <p className="text-orange-900/80 text-lg leading-snug">{description}</p>
-    <div className="absolute -right-8 top-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-      <span className="text-4xl animate-bounce">🍋</span>
-    </div>
-    <div className="absolute -left-8 top-1/3 opacity-0 group-hover:opacity-100 transition-opacity duration-500">
-      <span className="text-4xl animate-spin">🍍</span>
-    </div>
-  </div>
+// ── Sigil ─────────────────────────────────────────────────────────────────────
+
+const Sigil = ({ onClick }: { onClick: () => void }) => (
+  <button className="sigil-btn" onClick={onClick} title="A.A.">
+    <svg width="80" height="80" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="40" cy="40" r="37" stroke="#c9a84c" strokeWidth="0.7" strokeDasharray="3 4" opacity="0.5" />
+      <circle cx="40" cy="40" r="28" stroke="#c9a84c" strokeWidth="0.5" opacity="0.3" />
+      <polygon points="40,12 52,32 28,32" fill="none" stroke="#c9a84c" strokeWidth="0.8" opacity="0.7" />
+      <polygon points="40,68 52,48 28,48" fill="none" stroke="#c9a84c" strokeWidth="0.8" opacity="0.7" />
+      <circle cx="40" cy="40" r="2.5" fill="#c9a84c" opacity="0.5" />
+      {[0, 60, 120, 180, 240, 300].map((angle, i) => {
+        const rad = (angle * Math.PI) / 180;
+        return <line key={i}
+          x1={40 + 32 * Math.sin(rad)} y1={40 - 32 * Math.cos(rad)}
+          x2={40 + 36 * Math.sin(rad)} y2={40 - 36 * Math.cos(rad)}
+          stroke="#c9a84c" strokeWidth="1" opacity="0.4" />;
+      })}
+      <text x="40" y="43" textAnchor="middle" fontSize="8" fill="#c9a84c" opacity="0.6"
+        fontFamily="'Cormorant SC', Georgia, serif" letterSpacing="2">A.A.</text>
+    </svg>
+  </button>
 );
+
+// ── Events ────────────────────────────────────────────────────────────────────
+
+const EVENTS = [
+  { date: "23. feb 2022", title: "Den første kvelden", desc: "4 deltagere, 3 flasker tequila og en drøm.", dim: false },
+  { date: "4. mar 2023",  title: "God nummer to",      desc: "Ukjent antall deltagere. Lite som huskes.", dim: false },
+  { date: "26. apr 2024", title: "Sliten kjellergjeng", desc: "Stappet inn i en kjeller. Fastslått som en tradisjon.", dim: false },
+  { date: "19. apr 2025", title: "Alt som går ned",           desc: "Ny rekord ble satt i tidligste leggetid. Tre timer ble brukt på å vaske badet", dim: false },
+  { date: "11. apr 2026", title: "Den femte",            desc: "", dim: true },
+];
+
+// ── Landing ───────────────────────────────────────────────────────────────────
 
 const LandingPage = ({ onNavigate }: { onNavigate: () => void }) => (
-  <div className="min-h-screen bg-gradient-to-br from-pink-200 via-orange-100 to-yellow-100 p-8 overflow-hidden">
-    <div className="max-w-4xl mx-auto mt-16">
-      <div className="bg-orange-50/80 rounded-2xl shadow-xl p-8 mb-12 border-4 border-yellow-300 backdrop-blur-sm">
-        <h2 className="text-4xl mb-6 text-pink-700 font-comic">
-          ¡Velkommen til den fjerde årlige Agaveaften!
-        </h2>
-        <p className="text-xl text-orange-900/90 mb-8 leading-relaxed">
-          Gjør dere klare for{" "}
-          <span className="font-bold text-pink-600">Agaveaften 2025</span>! For
-          fjerde år på rad samles en gjeng tullinger for en rolig kveld med
-          tequilasmaking{":)"}
-        </p>
-        <button
-          onClick={onNavigate}
-          className="mx-auto block bg-gradient-to-r from-pink-500 to-orange-500 hover:from-yellow-400 hover:to-pink-600 text-white px-12 py-4 rounded-full text-2xl font-bold transition-all duration-300 transform hover:scale-110 shadow-lg hover:shadow-2xl"
-        >
-          ¡Start Tequila-timer!
-        </button>
-      </div>
+  <div className="page-landing">
+    <header className="landing-header">
+      <p className="landing-eyebrow">Den femte årlige</p>
+      <h1 className="landing-title">Agave<em>aften</em></h1>
+      <p className="landing-year">MMXXVI</p>
+    </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-8 relative">
-        <TimelineEvent
-          date={"23. Feb 2022"}
-          title="Den første kvelden"
-          description="4 deltagere, 3 flasker tequila og en drøm"
-        />
-        <TimelineEvent
-          date={"4. Mar 2023"}
-          title="God nummer to"
-          description="Ukjent antall deltagere. Lite som huskes"
-        />
-        <TimelineEvent
-          date={"26. Apr 2024"}
-          title="Sliten kjellergjeng"
-          description="Stappet inn i en kjeller. Fastslått som en tradisjon"
-        />
-        <TimelineEvent date={"19. Apr 2025"} title="?" description="???" />
+    <div className="ornament">
+      <div className="ornament-line ornament-line-l" />
+      <div className="ornament-diamond" />
+      <div className="ornament-line ornament-line-r" />
+    </div>
+
+    <p className="landing-intro">
+      For femte år på rad samles en gjeng tullinger for en rolig kveld med
+      tequilasmaking
+    </p>
+
+    <section className="timeline-section">
+      <p className="timeline-heading">Annaler</p>
+      <div className="timeline-grid">
+        {EVENTS.map((e, i) => (
+          <div key={i} className={`event-cell${e.dim ? " dim" : ""}`}>
+            <p className="event-number">No. {String(i + 1).padStart(2, "0")}</p>
+            <p className="event-date">{e.date}</p>
+            <p className="event-title">{e.title}</p>
+            <p className="event-desc">{e.desc}</p>
+          </div>
+        ))}
       </div>
+    </section>
+
+    <div className="sigil-section">
+      <Sigil onClick={onNavigate} />
+      <p className="sigil-caption">Agaveaften · Privat</p>
     </div>
   </div>
 );
 
-const Logo = ({ onClick }: { onClick: () => void }) => (
-  <div
-    className="absolute top-6 left-8 cursor-pointer group z-50"
-    onClick={onClick}
-  >
-    <h1 className="text-3xl font-bold text-center mb-8 bg-clip-text text-transparent bg-gradient-to-r from-purple-600 to-pink-600 animate-pulse-slow drop-shadow-lg">
-      🎉 Agaveaften 2025 🎉
-    </h1>
-  </div>
-);
+// ── App ───────────────────────────────────────────────────────────────────────
 
 export default function App() {
-  const [currentPage, setCurrentPage] = useState<"home" | "timer">("home");
+  const [page, setPage]               = useState<"home" | "timer">("home");
   const [audioContext, setAudioContext] = useState<AudioContext | null>(null);
 
-  const handleNavigateToTimer = () => {
-    const context = new AudioContext();
-    setAudioContext(context);
-    setCurrentPage("timer");
+  const goToTimer = () => {
+    setAudioContext(new AudioContext());
+    setPage("timer");
   };
 
   return (
-    <div className="relative overflow-hidden">
-      <Logo onClick={() => setCurrentPage("home")} />
-
-      {currentPage === "home" ? (
-        <LandingPage onNavigate={handleNavigateToTimer} />
-      ) : (
-        <TequilaTimer audioContext={audioContext} />
+    <div>
+      {page === "timer" && (
+        <button className="back-btn" onClick={() => setPage("home")}>← Tilbake</button>
       )}
+      {page === "home" ? <LandingPage onNavigate={goToTimer} /> : <TequilaTimer audioContext={audioContext} />}
     </div>
   );
 }
