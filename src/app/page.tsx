@@ -107,43 +107,94 @@ const TequilaTimer = ({ audioContext }: TequilaTimerProps) => {
   const isCritical = timeLeft <= 60;
 
   return (
-    <div className="page-timer">
-      <button className="settings-btn" onClick={() => setSettingsOpen(o => !o)} title="Innstillinger">⚙</button>
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-bg-timer bg-timer-glow [background-repeat:no-repeat]">
+      <button
+        type="button"
+        className="absolute right-8 top-8 flex size-10 cursor-pointer items-center justify-center rounded-full border border-gold/25 text-lg text-gold/40 transition-all duration-300 hover:border-gold/50 hover:bg-gold/[0.05] hover:text-gold"
+        onClick={() => setSettingsOpen(o => !o)}
+        title="Innstillinger"
+      >
+        ⚙
+      </button>
 
       {settingsOpen && (
-        <div className="settings-panel">
-          <label>
-            <span style={{ color: "rgba(201,168,76,0.5)" }}>Shots / time</span>
-            <div className="counter-group">
-              <button className="counter-btn" onClick={() => setIntervalsPerHour(n => Math.max(1, n - 1))}>−</button>
-              <div className="counter-val">{intervalsPerHour}</div>
-              <button className="counter-btn" onClick={() => setIntervalsPerHour(n => Math.min(60, n + 1))}>+</button>
+        <div className="absolute right-8 top-[5.5rem] rounded border border-gold/20 bg-settings p-6 font-serif text-base tracking-wide text-gold shadow-[0_20px_60px_rgba(0,0,0,0.8)]">
+          <label className="flex items-center gap-4">
+            <span className="text-gold/50">Shots / time</span>
+            <div className="flex items-center">
+              <button
+                type="button"
+                className="flex size-8 cursor-pointer items-center justify-center rounded-l-sm border border-r-0 border-gold/25 bg-gold/[0.06] text-base text-gold transition-colors duration-200 hover:bg-gold/[0.14]"
+                onClick={() => setIntervalsPerHour(n => Math.max(1, n - 1))}
+              >
+                −
+              </button>
+              <div className="w-10 border-y border-gold/25 py-0.5 text-center font-semibold">
+                {intervalsPerHour}
+              </div>
+              <button
+                type="button"
+                className="flex size-8 cursor-pointer items-center justify-center rounded-r-sm border border-l-0 border-gold/25 bg-gold/[0.06] text-base text-gold transition-colors duration-200 hover:bg-gold/[0.14]"
+                onClick={() => setIntervalsPerHour(n => Math.min(60, n + 1))}
+              >
+                +
+              </button>
             </div>
           </label>
         </div>
       )}
 
       {!audioBuffer ? (
-        <p className="timer-loading">Calibrating…</p>
+        <p className="font-sc text-sm uppercase tracking-[0.4em] text-gold/35 animate-loading-pulse">
+          Calibrating…
+        </p>
       ) : (
         <>
-          <div className="timer-divider" />
-          <div className={`timer-face${isCritical ? " critical" : ""}${showZero ? " zero" : ""}`}>
+          <div className="mx-auto my-6 h-px w-[120px] bg-linear-to-r from-transparent via-gold/40 to-transparent" />
+          <div
+            className={`font-serif font-light tracking-[0.1em] text-gold transition-all duration-300 [text-shadow:0_0_60px_rgba(201,168,76,0.35),0_0_120px_rgba(201,168,76,0.2),0_0_180px_rgba(201,168,76,0.08)] ${
+              showZero
+                ? "animate-zero-flare text-timer-zero"
+                : isCritical
+                  ? "text-timer animate-critical-pulse"
+                  : "text-timer"
+            }`}
+          >
             {fmt(showZero ? 0 : timeLeft)}
           </div>
-          <div className="timer-divider" />
+          <div className="mx-auto my-6 h-px w-[120px] bg-linear-to-r from-transparent via-gold/40 to-transparent" />
 
           <Confetti active={showZero} config={confettiConfig} />
 
-          {showZero  && <p className="timer-tequila">¡ Tequila !</p>}
-          {isCritical && !showZero && <p className="timer-critical-label">Gjør klar shots</p>}
+          {showZero && (
+            <p className="mt-4 animate-fade-slide-up font-serif text-[clamp(1.5rem,5vw,3rem)] uppercase tracking-[0.3em] text-gold">
+              ¡ Tequila !
+            </p>
+          )}
+          {isCritical && !showZero && (
+            <p className="mt-8 animate-critical-pulse font-sc text-sm uppercase tracking-[0.4em] text-gold/50">
+              Gjør klar shots
+            </p>
+          )}
 
           {showZero && (
-            <div style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 50 }}>
+            <div className="pointer-events-none fixed inset-0 z-50">
               {figures.map((f, i) => (
-                <Image key={i} src={f.image} alt="" width={f.size * 100} height={f.size * 100}
-                  className={f.flipped ? "fig-flipped" : "fig-normal"}
-                  style={{ position: "absolute", top: `${f.top}%`, left: `${f.left}%`, width: `${f.size}rem`, height: `${f.size}rem`, animationDuration: f.animationDuration }}
+                <Image
+                  key={i}
+                  src={f.image}
+                  alt=""
+                  width={f.size * 100}
+                  height={f.size * 100}
+                  className={f.flipped ? "animate-shake-flipped" : "animate-shake-normal"}
+                  style={{
+                    position: "absolute",
+                    top: `${f.top}%`,
+                    left: `${f.left}%`,
+                    width: `${f.size}rem`,
+                    height: `${f.size}rem`,
+                    animationDuration: f.animationDuration,
+                  }}
                 />
               ))}
             </div>
@@ -157,7 +208,11 @@ const TequilaTimer = ({ audioContext }: TequilaTimerProps) => {
 // ── Sigil ─────────────────────────────────────────────────────────────────────
 
 const Sigil = ({ onClick }: { onClick: () => void }) => (
-  <button className="sigil-btn" onClick={onClick} title="A.A.">
+  <button
+    type="button"
+    className="mx-auto mb-3 block cursor-pointer border-none bg-transparent p-0 opacity-55 transition-all duration-500 hover:rotate-[18deg] hover:scale-110 hover:opacity-100"
+    onClick={onClick}
+  >
     <svg width="80" height="80" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
       <circle cx="40" cy="40" r="37" stroke="#c9a84c" strokeWidth="0.7" strokeDasharray="3 4" opacity="0.5" />
       <circle cx="40" cy="40" r="28" stroke="#c9a84c" strokeWidth="0.5" opacity="0.3" />
@@ -171,8 +226,8 @@ const Sigil = ({ onClick }: { onClick: () => void }) => (
           x2={40 + 36 * Math.sin(rad)} y2={40 - 36 * Math.cos(rad)}
           stroke="#c9a84c" strokeWidth="1" opacity="0.4" />;
       })}
-      <text x="40" y="43" textAnchor="middle" fontSize="8" fill="#c9a84c" opacity="0.6"
-        fontFamily="'Cormorant SC', Georgia, serif" letterSpacing="2">A.A.</text>
+      <text x="41" y="43" textAnchor="middle" fontSize="8" fill="#c9a84c" opacity="0.6"
+        fontFamily="'Cormorant SC', Georgia, serif" letterSpacing="2">A A</text>
     </svg>
   </button>
 );
@@ -190,41 +245,53 @@ const EVENTS = [
 // ── Landing ───────────────────────────────────────────────────────────────────
 
 const LandingPage = ({ onNavigate }: { onNavigate: () => void }) => (
-  <div className="page-landing">
-    <header className="landing-header">
-      <p className="landing-eyebrow">Den femte årlige</p>
-      <h1 className="landing-title">Agave<em>aften</em></h1>
-      <p className="landing-year">MMXXVI</p>
+  <div className="flex min-h-screen flex-col items-center bg-bg bg-landing px-8 pb-24 pt-28">
+    <header className="mb-16 text-center">
+      <p className="mb-6 font-sc text-[0.7rem] uppercase tracking-[0.5em] text-gold/45">
+        Den femte årlige
+      </p>
+      <h1 className="m-0 font-serif text-[clamp(3.5rem,10vw,7rem)] font-light leading-none tracking-[0.05em] text-gold [text-shadow:0_0_80px_rgba(201,168,76,0.15)] [&_em]:text-gold/80 [&_em]:italic">
+        Agave<em>aften</em>
+      </h1>
+      <p className="mt-4 font-sc text-base tracking-[0.3em] text-gold/40">MMXXVI</p>
     </header>
 
-    <div className="ornament">
-      <div className="ornament-line ornament-line-l" />
-      <div className="ornament-diamond" />
-      <div className="ornament-line ornament-line-r" />
+    <div className="mb-14 flex items-center gap-4">
+      <div className="h-px w-[60px] bg-linear-to-r from-transparent to-gold/40" />
+      <div className="size-1.5 rotate-45 bg-gold/40" />
+      <div className="h-px w-[60px] bg-linear-to-r from-gold/40 to-transparent" />
     </div>
 
-    <p className="landing-intro">
-      For femte år på rad samles en gjeng tullinger for en rolig kveld med
-      tequilasmaking
+    <p className="mb-24 max-w-[560px] text-center font-serif text-xl italic leading-[1.85] text-text/65 sm:text-[1.4rem]">
+      For femte år på rad samles en gjeng tullinger for en rolig kveld med tequilasmaking
     </p>
 
-    <section className="timeline-section">
-      <p className="timeline-heading">Annaler</p>
-      <div className="timeline-grid">
+    <section className="mb-24 w-[70%] max-[900px]:w-full">
+      <p className="mb-12 text-center font-sc text-[0.65rem] uppercase tracking-[0.5em] text-gold/35">
+        Annaler
+      </p>
+      <div className="grid grid-cols-5 gap-8 max-[860px]:grid-cols-3 max-[540px]:grid-cols-2">
         {EVENTS.map((e, i) => (
-          <div key={i} className={`event-cell${e.dim ? " dim" : ""}`}>
-            <p className="event-number">No. {String(i + 1).padStart(2, "0")}</p>
-            <p className="event-date">{e.date}</p>
-            <p className="event-title">{e.title}</p>
-            <p className="event-desc">{e.desc}</p>
+          <div
+            key={i}
+            className={`bg-bg-card px-7 py-8 transition-colors duration-300 hover:bg-gold/[0.04] ${e.dim ? "opacity-45" : ""}`}
+          >
+            <p className="mb-3 font-sc text-[0.6rem] tracking-[0.35em] text-gold/40">
+              No. {String(i + 1).padStart(2, "0")}
+            </p>
+            <p className="mb-2 font-serif text-[1.05rem] tracking-[0.02em] text-gold">{e.date}</p>
+            <p className="mb-3 font-serif text-xl italic leading-snug text-text sm:text-[1.4rem]">
+              {e.title}
+            </p>
+            <p className="font-serif text-base leading-relaxed text-text/55 sm:text-[1.1rem]">{e.desc}</p>
           </div>
         ))}
       </div>
     </section>
 
-    <div className="sigil-section">
+    <div className="text-center">
       <Sigil onClick={onNavigate} />
-      <p className="sigil-caption">Agaveaften · Privat</p>
+      <p className="font-sc text-[0.6rem] uppercase tracking-[0.4em] text-gold/70">Agaveaften</p>
     </div>
   </div>
 );
@@ -243,7 +310,13 @@ export default function App() {
   return (
     <div>
       {page === "timer" && (
-        <button className="back-btn" onClick={() => setPage("home")}>← Tilbake</button>
+        <button
+          type="button"
+          className="fixed left-6 top-6 z-[100] cursor-pointer border-none bg-transparent font-sc text-xs uppercase tracking-[0.3em] text-gold/35 transition-colors duration-300 hover:text-gold/80"
+          onClick={() => setPage("home")}
+        >
+          ← Tilbake
+        </button>
       )}
       {page === "home" ? <LandingPage onNavigate={goToTimer} /> : <TequilaTimer audioContext={audioContext} />}
     </div>

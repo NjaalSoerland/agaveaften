@@ -28,8 +28,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="no">
-      <body className={`${cormorantGaramond.variable} ${cormorantSC.variable} antialiased`}>
+    <html
+      lang="no"
+      className={`scroll-smooth ${cormorantGaramond.variable} ${cormorantSC.variable}`}
+    >
+      <body className={`${cormorantGaramond.className} bg-bg text-text antialiased`}>
         {children}
       </body>
     </html>
